@@ -117,7 +117,10 @@ with c1:
     f=px.line(trend,x="year",y="volume_million_litres",color="category",markers=True,
               labels={"year":"Year","volume_million_litres":"Volume (million litres)","category":""},
               title=f"Regular vs reduced · {region}", color_discrete_map={"Regular Carbonates":REGULAR,"Reduced Sugar Carbonates":GREEN})
-    f.add_vline(x=year,line_dash="dot",line_color=INK); f.update_layout(height=430,hovermode="x unified",legend=dict(orientation="h",y=-.2))
+    f.add_vline(x=year,line_dash="dot",line_color=INK)
+    f.update_layout(height=540, hovermode="x unified",
+                    margin=dict(t=70, b=180, l=65, r=20, autoexpand=True),
+                    legend=dict(orientation="h", x=0, xanchor="left", y=-.3, yanchor="top"))
     render_chart(f,use_container_width=True)
     st.markdown('<div class="formula"><b>Measure:</b> Generated demo volume in million litres; missing years remain gaps.</div>',unsafe_allow_html=True)
     st.caption(f"n = {trend.volume_million_litres.notna().sum()} reported observations")
@@ -129,7 +132,9 @@ with c2:
         q=p[p.geography==r]; f.add_trace(go.Scatter(x=q.year,y=q.share,name=r,mode="lines",
             line=dict(width=4 if r==region else 1.3,color=GREEN if r==region else OTHER_REGION),connectgaps=False))
     f.add_vline(x=year,line_dash="dot",line_color=INK); f.update_layout(title="Reduced-sugar share across regions",
-        xaxis_title="Year",yaxis_title="Reduced share (%)",height=430,hovermode="x unified",legend=dict(orientation="h",y=-.2))
+        xaxis_title="Year", yaxis_title="Reduced share (%)", height=540, hovermode="x unified",
+        margin=dict(t=70, b=180, l=65, r=20, autoexpand=True),
+        legend=dict(orientation="h", x=0, xanchor="left", y=-.3, yanchor="top"))
     render_chart(f,use_container_width=True)
     formula("Reduced-sugar share (%) = Reduced-sugar volume ÷ Total carbonates volume × 100")
     st.caption(f"n = {p.share.notna().sum()} region-years")
@@ -153,7 +158,9 @@ def company_panel(container, title, category):
             return
         f=px.pie(result.data,names="company",values="volume_share_pct",hole=.48,color_discrete_sequence=COMPANY_COLORS)
         f.update_traces(textposition="inside",textinfo="percent",hovertemplate="%{label}<br>%{value:.1f}%<extra></extra>")
-        f.update_layout(height=390,margin=dict(t=10,b=10,l=5,r=5),legend=dict(orientation="h"))
+        # Reserve a separate band below the doughnut for wrapping company labels.
+        f.update_layout(height=570, margin=dict(t=15, b=230, l=15, r=15, autoexpand=True),
+                        legend=dict(orientation="h", x=0, xanchor="left", y=-.08, yanchor="top"))
         render_chart(f,use_container_width=True)
         formula("Company share (%) = company retail volume ÷ category retail volume × 100 (synthetic demo estimate); Total row excluded")
         top=top_company(companies,region,category,share_year).data
