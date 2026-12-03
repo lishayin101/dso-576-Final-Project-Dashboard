@@ -10,6 +10,7 @@ from citrus_theme import (apply_theme, brand_header, section_header, render_char
                           GROWTH_SCALE, COMPANY_COLORS, SWEETENER_COLORS)
 
 from carbonates.load import load_tables
+from carbonates.comparison import comparison_report, company_context
 from carbonates.metrics import (REGIONS, company_share_change_pp, company_share_pie_data,
                                  region_summary, sweetener_mix, top_company)
 
@@ -95,8 +96,9 @@ else:
 # V3 — graph-specific baseline lives here, not in global navigation.
 section_header(2, 'compare', 'A little market perspective.', 'Region comparison')
 valid_starts = [y for y in years if y < year]
-start = st.selectbox("Comparison start year · affects this table only", valid_starts or [year],
-                     index=(valid_starts.index(2020) if 2020 in valid_starts else max(0, len(valid_starts)-1)))
+start = st.selectbox("Comparison start year · table and Region to Region Comparison", valid_starts or [year],
+                     index=(valid_starts.index(2020) if 2020 in valid_starts else max(0, len(valid_starts)-1)),
+                     key="comparison_baseline")
 summary = region_summary(market, year, start)
 d = summary.data[["geography","reduced_share_pct","reduced_volume_ml","regular_volume_ml",
                   "reduced_cagr_pct","regular_cagr_pct","share_change_pp"]].copy()
@@ -216,5 +218,64 @@ with st.expander("About the data, contracts, and acceptance rules"):
 
 **Caveats.** All values are synthetic and intended only to demonstrate the dashboard; they are not actual market measurements and should not be used for business decisions. Ingredient `% Breakdown` is a share of all ingredients including water and does not sum to 100 across sweeteners. Company shares are rounded to 0.1%.
 """)
+
+section_header(6, 'comparison-agent', 'Two regions. A clearer view.', 'Region to Region Comparison')
+st.caption("Synthetic demonstration data · Read-only interpretation of the dashboard metrics · No combined ranking")
+st.markdown(f"Comparing **{region}** from the dashboard filters · Selected year **{year}** · Baseline **{start}**")
+options = [r for r in REGIONS if r != region]
+if st.session_state.get("comparison_region") not in options:
+    st.session_state["comparison_region"] = "Asia Pacific" if "Asia Pacific" in options else options[0]
+second_region = st.selectbox("Compare with", options, key="comparison_region")
+show_companies = st.checkbox("Include company-share context", key="comparison_companies")
+context_category = "Reduced Sugar Carbonates"
+if show_companies:
+    context_category = st.selectbox("Company context category", ["Reduced Sugar Carbonates", "Regular Carbonates"],
+                                    key="comparison_company_category")
+
+report = comparison_report(T, region, second_region, year, start)
+failures = report["checks"][report["checks"].Status.ne("Pass")]
+if not failures.empty:
+    st.error("Acceptance checks failed or could not be completed. Treat the following comparison as low confidence.")
+    st.dataframe(failures, hide_index=True, use_container_width=True)
+st.markdown("**Finding first.** " + report["findings"])
+st.dataframe(report["table"], hide_index=True, use_container_width=True)
+st.caption(f"Selected year {year} · Baseline {start} · n = {report['n']} of 2 regions with reported reduced share. "
+           "CAGR gaps are percentage-point differences between growth rates.")
+if report["unavailable"]:
+    st.info("Not reported — " + "; ".join(report["unavailable"]))
+if start == year:
+    st.info("No earlier baseline is available. CAGR and share change are not reported.")
+st.markdown("**Reading the numbers.** " + report["reading"])
+if not report["modelled"].empty:
+    st.warning("Modelled endpoints contribute to these results; rows are marked in Evidence details. All local data remain synthetic.")
+if show_companies:
+    context = pd.DataFrame([company_context(companies, r, context_category, start, year)
+                            for r in [region, second_region]])
+    for col in ["Selected share year", "Movement baseline"]:
+        context[col] = context[col].map(lambda v: "not reported" if pd.isna(v) else str(int(v)))
+    context["Top share (%)"] = context["Top share (%)"].map(
+        lambda v: "not reported" if pd.isna(v) else f"{v:.1f}")
+    st.markdown("**Company-share context.** Largest movers are ranked by absolute change; signs are retained. "
+                "Changes under 0.1 pp are treated as rounding noise. Excluded companies lack reporting in both endpoints.")
+    st.dataframe(context, hide_index=True, use_container_width=True)
+st.markdown("**Confidence.** " + report["confidence"])
+st.markdown("**Suggested follow-up check.** Verify the two regions' baseline and selected-year volumes against original Passport exports before assessing expansion.")
+with st.expander("Evidence details and acceptance checks"):
+    st.caption(f"Market-size volume cells missing: {report['missing_cells']}; "
+               f"rows labelled not_reported: {report['not_reported_cells']}. Counts cover the full local market table.")
+    st.dataframe(report["checks"], hide_index=True, use_container_width=True)
+    if not report["modelled"].empty:
+        st.markdown("**is_modelled endpoint rows**")
+        st.dataframe(report["modelled"], hide_index=True, use_container_width=True)
+    else:
+        st.caption("No selected market endpoint rows are marked is_modelled.")
+    st.caption("Sources: demo_data tables; carbonates/metrics.py. The original Passport company-share export is absent.")
+    for source in ["validation_checks", "cleaning_audit"]:
+        if source in T:
+            st.markdown(f"**{source}.csv**")
+            st.dataframe(T[source], hide_index=True, use_container_width=True)
+    formula(f"Reduced share (%) = Reduced / Carbonates × 100; volume CAGR (%) = "
+            f"((V{year} / V{start})^(1 / ({year} − {start})) − 1) × 100 for a positive baseline and later end year; "
+            "share change (pp) = end share − baseline share. Missing values stay not reported.")
 
 footer()

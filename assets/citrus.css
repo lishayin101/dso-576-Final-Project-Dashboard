@@ -74,6 +74,13 @@ h1, h2 { font-family: "Arial Black", Arial, sans-serif; font-weight: 900; }
 [data-testid="stPlotlyChart"] { background: var(--citrus-paper); border: 1px solid var(--citrus-line); border-radius: 22px; padding: 12px 8px; overflow: hidden; }
 [data-testid="stDataFrame"] { border: 1px solid var(--citrus-line); border-radius: 16px; overflow: hidden; }
 [data-baseweb="select"] > div { background: var(--citrus-paper); border-color: var(--citrus-line); border-radius: 9px; }
+/* Keep the shared region filter shaded like the Section 2 comparison control. */
+.st-key-dashboard_region [data-baseweb="select"] > div,
+.st-key-comparison_baseline [data-baseweb="select"] > div {
+  background-color: var(--citrus-paper) !important;
+  border-color: var(--citrus-line);
+  border-radius: 9px;
+}
 [data-testid="stExpander"] { border-color: var(--citrus-line); border-radius: 14px; }
 [data-testid="stAlert"] { border-radius: 12px; }
 .citrus-section { margin: 31px 0 13px; display: flex; align-items: center; gap: 13px; scroll-margin-top: 80px; }
